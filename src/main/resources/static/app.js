@@ -13,6 +13,8 @@
   var DEFAULT_PRESET_DAYS = 30;
   var LATE_LIMIT = 20;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var THEME_KEY = 'ops-theme';
+  var THEME_LABELS = { dark: 'Light theme', light: 'Dark theme' };
 
   // ---------- API client ----------
 
@@ -102,9 +104,69 @@
     return Math.round((parseIso(iso) - parseIso(today)) / 86400000);
   }
 
+  /**
+   * The theme to show for a stored value. Dark unless "light" was stored; the OS
+   * setting is deliberately ignored (TODO-231, AC-4).
+   */
+  function resolveTheme(stored) {
+    return stored === 'light' ? 'light' : 'dark';
+  }
+
+  function nextTheme(theme) {
+    return theme === 'light' ? 'dark' : 'light';
+  }
+
+  // ---------- Theme ----------
+
+  /**
+   * Wires the header toggle. Colours live only in style.css: this sets data-theme on
+   * <html> and the button text. localStorage may be unavailable (private mode, blocked
+   * storage); then the toggle still works for the current page.
+   */
+  function initTheme(document) {
+    var root = document.documentElement;
+    var button = document.getElementById('theme-toggle');
+    var view = document.defaultView;
+
+    function readStored() {
+      try {
+        return view.localStorage.getItem(THEME_KEY);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function store(theme) {
+      try {
+        view.localStorage.setItem(THEME_KEY, theme);
+      } catch (e) {
+        // Not persisted; the theme still applies to this page.
+      }
+    }
+
+    function apply(theme) {
+      root.setAttribute('data-theme', theme);
+      if (button) {
+        button.textContent = THEME_LABELS[theme];
+      }
+    }
+
+    var current = resolveTheme(readStored());
+    apply(current);
+
+    if (button) {
+      button.addEventListener('click', function () {
+        current = nextTheme(current);
+        apply(current);
+        store(current);
+      });
+    }
+  }
+
   // ---------- App ----------
 
   function initApp(document, fetchImpl) {
+    initTheme(document);
     var api = createApi(fetchImpl);
 
     var els = {
@@ -372,7 +434,9 @@
     formatMoney: formatMoney,
     barWidths: barWidths,
     applyPreset: applyPreset,
-    daysUntil: daysUntil
+    daysUntil: daysUntil,
+    resolveTheme: resolveTheme,
+    nextTheme: nextTheme
   };
 
   if (typeof module !== 'undefined') {

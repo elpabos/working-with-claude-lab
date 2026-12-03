@@ -19,6 +19,7 @@ const REGISTERED_IDS = [
   'app-header',
   'app-title',
   'app-subtitle',
+  'theme-toggle',
   'range-form',
   'range-from',
   'range-to',
@@ -40,6 +41,9 @@ const REGISTERED_IDS = [
 ];
 
 const TODAY = '2026-09-21';
+
+/** The localStorage key app.js keeps the chosen theme under (TODO-231). */
+const THEME_KEY = 'ops-theme';
 
 /** Fixtures shaped like the real API responses (numbers from the answer key written by tools/make_seed.py). */
 const FIXTURES = {
@@ -157,12 +161,20 @@ function createFakeApi(overrides) {
 /**
  * Load the page and start the app against a fake API. `overrides` replaces any of the
  * fixtures by name (health, kpis, onTime, late, ticketsByCategory, vendors, failing).
+ * `storedTheme` seeds localStorage['ops-theme'] before the app starts.
+ * Every call starts from a clean slate: empty localStorage and no data-theme on <html>.
  * Returns { app, api, document, module } once the initial load has finished.
  */
 async function loadApp(overrides) {
   const html = readIndexHtml();
   const bodyMatch = html.match(/<body>([\s\S]*)<\/body>/);
   document.body.innerHTML = bodyMatch[1].replace(/<script[^>]*><\/script>/g, '');
+
+  window.localStorage.clear();
+  document.documentElement.removeAttribute('data-theme');
+  if (overrides && overrides.storedTheme !== undefined) {
+    window.localStorage.setItem(THEME_KEY, overrides.storedTheme);
+  }
 
   const api = createFakeApi(overrides);
   global.fetch = api.fetchImpl;
@@ -183,6 +195,8 @@ module.exports = {
   REGISTERED_IDS,
   FIXTURES,
   TODAY,
+  THEME_KEY,
+  STATIC_DIR,
   loadApp,
   requireApp,
   createFakeApi,
